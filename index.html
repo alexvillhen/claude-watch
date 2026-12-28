@@ -60,11 +60,26 @@ resize();
 
 // ---- Estado del cronógrafo ----
 let running = false, accumulated = 0, startedAt = 0;
+let anim = null;                 // animación de reinicio: { from, to, t0, dur }
+const MS_POR_MINUTO = 200;       // velocidad de la animación de reinicio (ms reales por minuto simulado)
+const MIN30 = 30 * 60000;
+const HORA = 3600000;
 
 function chronoMs() {
+  if (anim) {
+    const k = Math.min(1, (performance.now() - anim.t0) / anim.dur);
+    if (k >= 1) {                // animación terminada: fijar el valor final
+      accumulated = anim.to;
+      anim = null;
+      return accumulated;
+    }
+    return anim.from + (anim.to - anim.from) * k;
+  }
   return accumulated + (running ? performance.now() - startedAt : 0);
 }
+
 function toggle() {
+  if (anim) return;              // no se puede iniciar/parar durante el reinicio
   if (running) {
     accumulated += performance.now() - startedAt;
     running = false;
@@ -73,8 +88,20 @@ function toggle() {
     running = true;
   }
 }
+
 function reset() {
-  if (!running) accumulated = 0;
+  if (running || anim) return;
+  const elapsed = accumulated;
+  if (elapsed <= 0) return;
+
+  // Menos de 30 min: regresa a cero. 30 min o más: avanza a la siguiente hora exacta.
+  const to = elapsed < MIN30 ? 0 : (Math.floor(elapsed / HORA) + 1) * HORA;
+  anim = {
+    from: elapsed,
+    to,
+    t0: performance.now(),
+    dur: Math.abs(to - elapsed) / 60000 * MS_POR_MINUTO
+  };
 }
 
 // ---- Utilidades de dibujo ----
