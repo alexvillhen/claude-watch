@@ -29,10 +29,6 @@
 <div id="hint">Pulsador 2 h = Iniciar / Parar · Pulsador 4 h = Reiniciar</div>
 
 <script>
-// Diagnóstico: si ves "JS OK" en el reloj, el script sí se está ejecutando
-document.getElementById('clock').textContent = 'JS OK';
-
-// Muestra cualquier error de JavaScript en pantalla
 window.onerror = (msg, src, line) => {
   document.getElementById('hint').textContent = 'Error: ' + msg + ' (línea ' + line + ')';
 };
@@ -68,7 +64,7 @@ const HORA = 3600000;
 function chronoMs() {
   if (anim) {
     const k = Math.min(1, (performance.now() - anim.t0) / anim.dur);
-    if (k >= 1) {                // animación terminada: fijar el valor final
+    if (k >= 1) {
       accumulated = anim.to;
       anim = null;
       return accumulated;
@@ -79,7 +75,7 @@ function chronoMs() {
 }
 
 function toggle() {
-  if (anim) return;              // no se puede iniciar/parar durante el reinicio
+  if (anim) return;
   if (running) {
     accumulated += performance.now() - startedAt;
     running = false;
@@ -93,8 +89,6 @@ function reset() {
   if (running || anim) return;
   const elapsed = accumulated;
   if (elapsed <= 0) return;
-
-  // Menos de 30 min: regresa a cero. 30 min o más: avanza a la siguiente hora exacta.
   const to = elapsed < MIN30 ? 0 : (Math.floor(elapsed / HORA) + 1) * HORA;
   anim = {
     from: elapsed,
@@ -141,20 +135,45 @@ function roundRectPath(x, y, w, h, r) {
   ctx.closePath();
 }
 
-const ORANGE = '#ff5a36';   // solo para el indicador del pulsador cuando el cronógrafo corre
-const SILVER = '#e6e6e6';   // manecillas y marcas
+const ORANGE = '#ff5a36';   // segundero del cronógrafo
+const SILVER = '#ececec';   // manecillas, batones y marcas
 const STEEL = '#7a7a7a';    // pulsadores detenidos
 
+// ---- Ajustes de posición (ángulos en grados: 0 = 12 h, 90 = 3 h) ----
+const DATE_DEG = 135;       // ventana de fecha (135 = 4:30)
+const DATE_R = 0.42;        // distancia de la fecha al centro
+const SUB_R = 0.36;         // distancia de las subesferas al centro
+const SUB_SIZE = 0.15;      // tamaño de las subesferas
+
+// Manecilla con forma de espada: base ancha, punta más estrecha
+function hand(cx, cy, deg, tail, len, wBase, wTip, fill, outline) {
+  const a = rad(deg);
+  const dx = Math.sin(a), dy = -Math.cos(a);
+  const px = Math.cos(a), py = Math.sin(a);
+  ctx.beginPath();
+  ctx.moveTo(cx - dx * tail, cy - dy * tail);
+  ctx.lineTo(cx + px * wBase / 2, cy + py * wBase / 2);
+  ctx.lineTo(cx + dx * len + px * wTip / 2, cy + dy * len + py * wTip / 2);
+  ctx.lineTo(cx + dx * len - px * wTip / 2, cy + dy * len - py * wTip / 2);
+  ctx.lineTo(cx - px * wBase / 2, cy - py * wBase / 2);
+  ctx.closePath();
+  ctx.fillStyle = fill;
+  ctx.fill();
+  ctx.strokeStyle = outline;
+  ctx.lineWidth = U * 0.008;
+  ctx.stroke();
+}
+
 function drawSubdial(cx, cy, r, deg, handColor) {
-  disc(cx, cy, r, '#161616');
-  ring(cx, cy, r, '#3a3a3a', r * 0.05);
+  disc(cx, cy, r, '#111');
+  ring(cx, cy, r, '#444', r * 0.05);
   for (let i = 0; i < 12; i++) {
-    const a = pt(cx, cy, r * 0.82, i * 30), b = pt(cx, cy, r * 0.95, i * 30);
-    line(a.x, a.y, b.x, b.y, '#d0d0d0', r * 0.07);
+    const a = pt(cx, cy, r * 0.84, i * 30), b = pt(cx, cy, r * 0.96, i * 30);
+    line(a.x, a.y, b.x, b.y, '#d8d8d8', r * 0.08);
   }
-  const tip = pt(cx, cy, r * 0.8, deg);
-  line(cx, cy, tip.x, tip.y, handColor, r * 0.09, 'round');
-  disc(cx, cy, r * 0.08, SILVER);
+  const tip = pt(cx, cy, r * 0.78, deg);
+  line(cx, cy, tip.x, tip.y, handColor, r * 0.1, 'round');
+  disc(cx, cy, r * 0.09, SILVER);
 }
 
 function drawPusher(deg, color) {
@@ -174,51 +193,55 @@ function draw() {
   const c = size / 2;
   ctx.clearRect(0, 0, size, size);
 
-  // Caja negra
+  // Caja negra con bisel cilíndrico
   const g = ctx.createRadialGradient(c, c, U * 0.4, c, c, U * 1.05);
-  g.addColorStop(0, '#2a2a2a');
+  g.addColorStop(0, '#262626');
   g.addColorStop(1, '#050505');
   disc(c, c, U * 1.0, g);
 
-  // Bisel negro con marcas
-  disc(c, c, U * 0.86, '#0a0a0a');
-  ring(c, c, U * 0.86, '#1c1c1c', U * 0.02);
+  // Bisel negro con escala
+  disc(c, c, U * 0.87, '#080808');
+  ring(c, c, U * 0.87, '#1a1a1a', U * 0.015);
   for (let i = 0; i < 60; i++) {
     const major = i % 5 === 0;
-    const a = pt(c, c, U * 0.84, i * 6), b = pt(c, c, major ? U * 0.79 : U * 0.82, i * 6);
-    line(a.x, a.y, b.x, b.y, major ? '#cfcfcf' : '#6a6a6a', major ? U * 0.014 : U * 0.006);
+    const a = pt(c, c, U * 0.85, i * 6);
+    const b = pt(c, c, major ? U * 0.79 : U * 0.83, i * 6);
+    line(a.x, a.y, b.x, b.y, major ? '#dcdcdc' : '#707070', major ? U * 0.014 : U * 0.006);
   }
 
-  // Esfera oscura con ligero degradado
-  const dg = ctx.createRadialGradient(c, c, U * 0.05, c, c, U * 0.62);
-  dg.addColorStop(0, '#1e1e1e');
-  dg.addColorStop(1, '#0e0e0e');
-  disc(c, c, U * 0.62, dg);
+  // Esfera negra con degradado suave
+  const dg = ctx.createRadialGradient(c, c, U * 0.05, c, c, U * 0.64);
+  dg.addColorStop(0, '#1c1c1c');
+  dg.addColorStop(1, '#0b0b0b');
+  disc(c, c, U * 0.64, dg);
 
-  // Texto discreto en la parte superior de la esfera
+  // Anillo interior sutil
+  ring(c, c, U * 0.56, '#1a1a1a', U * 0.01);
+
+  // Texto discreto
   ctx.fillStyle = '#8a8a8a';
-  ctx.font = `bold ${U * 0.055}px Arial`;
+  ctx.font = `bold ${U * 0.05}px Arial`;
   ctx.textAlign = 'center';
   ctx.textBaseline = 'middle';
   ctx.fillText('CHRONOGRAPH', c, c - U * 0.30);
 
-  // Marcadores de horas (batones)
+  // Batones de horas
   for (let i = 0; i < 12; i++) {
-    const a = pt(c, c, U * 0.60, i * 30), b = pt(c, c, U * 0.53, i * 30);
-    line(a.x, a.y, b.x, b.y, SILVER, U * 0.035);
+    const a = pt(c, c, U * 0.60, i * 30), b = pt(c, c, U * 0.52, i * 30);
+    line(a.x, a.y, b.x, b.y, SILVER, U * 0.04);
   }
 
   // Ventana de fecha
-  const dp = pt(c, c, U * 0.44, 50);
-  const dw = U * 0.13, dh = U * 0.09;
+  const dp = pt(c, c, U * DATE_R, DATE_DEG);
+  const dw = U * 0.14, dh = U * 0.1;
   roundRectPath(dp.x - dw / 2, dp.y - dh / 2, dw, dh, U * 0.01);
   ctx.fillStyle = '#000';
   ctx.fill();
-  ctx.strokeStyle = '#555';
+  ctx.strokeStyle = '#444';
   ctx.lineWidth = U * 0.006;
   ctx.stroke();
   ctx.fillStyle = '#fff';
-  ctx.font = `bold ${U * 0.065}px Arial`;
+  ctx.font = `bold ${U * 0.07}px Arial`;
   ctx.fillText(String(new Date().getDate()), dp.x, dp.y + U * 0.005);
 
   // Hora actual
@@ -236,27 +259,23 @@ function draw() {
   const chronoHourDeg = (cms % 43200000) / 43200000 * 360;
 
   // Subesferas: 3 h = horas, 6 h = minutos, 9 h = segundos del cronógrafo
-  const sr = U * 0.15;
-  const p3 = pt(c, c, U * 0.36, 90), p6 = pt(c, c, U * 0.36, 180), p9 = pt(c, c, U * 0.36, 270);
+  const sr = U * SUB_SIZE;
+  const p3 = pt(c, c, U * SUB_R, 90), p6 = pt(c, c, U * SUB_R, 180), p9 = pt(c, c, U * SUB_R, 270);
   drawSubdial(p3.x, p3.y, sr, chronoHourDeg, SILVER);
   drawSubdial(p6.x, p6.y, sr, chronoMinDeg, SILVER);
   drawSubdial(p9.x, p9.y, sr, chronoSecDeg, ORANGE);
 
-  // Manecillas de hora y minuto (plateadas, con contorno oscuro)
-  const hh = pt(c, c, U * 0.36, hourDeg);
-  line(c, c, hh.x, hh.y, '#000', U * 0.08, 'round');
-  line(c, c, hh.x, hh.y, SILVER, U * 0.06, 'round');
-  const mm = pt(c, c, U * 0.56, minDeg);
-  line(c, c, mm.x, mm.y, '#000', U * 0.055, 'round');
-  line(c, c, mm.x, mm.y, SILVER, U * 0.04, 'round');
+  // Manecilla de horas (espada) y de minutos (espada más larga)
+  hand(c, c, hourDeg, U * 0.06, U * 0.36, U * 0.1, U * 0.035, SILVER, '#000');
+  hand(c, c, minDeg, U * 0.08, U * 0.56, U * 0.075, U * 0.03, SILVER, '#000');
 
-  // Segundero de la hora actual
-  const s1 = pt(c, c, -U * 0.15, secDeg), s2 = pt(c, c, U * 0.78, secDeg);
-  line(s1.x, s1.y, s2.x, s2.y, ORANGE, U * 0.01);
+  // Segundero de la hora actual (fino, con contrapeso)
+  const s1 = pt(c, c, -U * 0.16, secDeg), s2 = pt(c, c, U * 0.78, secDeg);
+  line(s1.x, s1.y, s2.x, s2.y, ORANGE, U * 0.008);
 
   // Centro
   disc(c, c, U * 0.03, SILVER);
-  disc(c, c, U * 0.015, '#000');
+  disc(c, c, U * 0.012, '#000');
 
   // Pulsadores y corona
   drawPusher(60, running ? ORANGE : STEEL);
@@ -284,8 +303,8 @@ function onTap(e) {
   if (ang < 0) ang += 360;
 
   const near = target => Math.abs(((ang - target) + 540) % 360 - 180) < 14;
-  if (near(60)) toggle();        // pulsador 2 h
-  else if (near(120)) reset();   // pulsador 4 h
+  if (near(60)) toggle();
+  else if (near(120)) reset();
 }
 canvas.addEventListener('pointerdown', onTap);
 
