@@ -32,4 +32,84 @@
 const canvas = document.getElementById('watch');
 const ctx = canvas.getContext('2d');
 const clockEl = document.getElementById('clock');
-const chronoEl =
+const chronoEl = document.getElementById('chrono');
+const hintEl = document.getElementById('hint');
+
+let size = 0;   // tamaño en píxeles CSS
+let U = 0;      // unidad de medida (radio base del reloj)
+
+function resize() {
+  size = Math.floor(Math.min(window.innerWidth * 0.92, window.innerHeight * 0.7));
+  const dpr = window.devicePixelRatio || 1;
+  canvas.style.width = size + 'px';
+  canvas.style.height = size + 'px';
+  canvas.width = Math.floor(size * dpr);
+  canvas.height = Math.floor(size * dpr);
+  ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+  U = size / 2 * 0.85;
+}
+window.addEventListener('resize', resize);
+resize();
+
+// ---- Estado del cronógrafo ----
+let running = false, accumulated = 0, startedAt = 0;
+
+function chronoMs() {
+  return accumulated + (running ? performance.now() - startedAt : 0);
+}
+function toggle() {
+  if (running) {
+    accumulated += performance.now() - startedAt;
+    running = false;
+  } else {
+    startedAt = performance.now();
+    running = true;
+  }
+}
+function reset() {
+  if (!running) accumulated = 0;
+}
+
+// ---- Utilidades de dibujo ----
+const rad = d => d * Math.PI / 180;
+function pt(cx, cy, r, deg) {
+  return { x: cx + r * Math.sin(rad(deg)), y: cy - r * Math.cos(rad(deg)) };
+}
+function line(x1, y1, x2, y2, color, w, cap = 'butt') {
+  ctx.beginPath();
+  ctx.moveTo(x1, y1);
+  ctx.lineTo(x2, y2);
+  ctx.strokeStyle = color;
+  ctx.lineWidth = w;
+  ctx.lineCap = cap;
+  ctx.stroke();
+}
+function disc(x, y, r, fill) {
+  ctx.beginPath();
+  ctx.arc(x, y, r, 0, Math.PI * 2);
+  ctx.fillStyle = fill;
+  ctx.fill();
+}
+function ring(x, y, r, color, w) {
+  ctx.beginPath();
+  ctx.arc(x, y, r, 0, Math.PI * 2);
+  ctx.strokeStyle = color;
+  ctx.lineWidth = w;
+  ctx.stroke();
+}
+function roundRectPath(x, y, w, h, r) {
+  ctx.beginPath();
+  ctx.moveTo(x + r, y);
+  ctx.arcTo(x + w, y, x + w, y + h, r);
+  ctx.arcTo(x + w, y + h, x, y + h, r);
+  ctx.arcTo(x, y + h, x, y, r);
+  ctx.arcTo(x, y, x + w, y, r);
+  ctx.closePath();
+}
+
+const ORANGE = '#ff5a36';
+const STEEL = '#b8b8b8';
+
+function drawSubdial(cx, cy, r, deg, handColor) {
+  disc(cx, cy, r, '#0b0b0b');
+  ring(cx, cy, r,
