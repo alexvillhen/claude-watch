@@ -145,7 +145,7 @@ const DATE_R = 0.42;        // distancia de la fecha al centro
 const SUB_R = 0.36;         // distancia de las subesferas al centro
 const SUB_SIZE = 0.15;      // tamaño de las subesferas
 
-// Manecilla con forma de espada: base ancha, punta más estrecha
+// Manecilla con forma de espada: contorno negro grueso, relleno plateado encima
 function hand(cx, cy, deg, tail, len, wBase, wTip, fill, outline) {
   const a = rad(deg);
   const dx = Math.sin(a), dy = -Math.cos(a);
@@ -157,11 +157,14 @@ function hand(cx, cy, deg, tail, len, wBase, wTip, fill, outline) {
   ctx.lineTo(cx + dx * len - px * wTip / 2, cy + dy * len - py * wTip / 2);
   ctx.lineTo(cx - px * wBase / 2, cy - py * wBase / 2);
   ctx.closePath();
+  // Contorno grueso primero: queda visible alrededor del relleno
+  ctx.strokeStyle = outline;
+  ctx.lineWidth = U * 0.02;
+  ctx.lineJoin = 'round';
+  ctx.stroke();
+  // Relleno encima
   ctx.fillStyle = fill;
   ctx.fill();
-  ctx.strokeStyle = outline;
-  ctx.lineWidth = U * 0.008;
-  ctx.stroke();
 }
 
 function drawSubdial(cx, cy, r, deg, handColor) {
@@ -193,30 +196,23 @@ function draw() {
   const c = size / 2;
   ctx.clearRect(0, 0, size, size);
 
-  // Caja negra con bisel cilíndrico
+  // Caja negra (fondo exterior)
   const g = ctx.createRadialGradient(c, c, U * 0.4, c, c, U * 1.05);
   g.addColorStop(0, '#262626');
   g.addColorStop(1, '#050505');
   disc(c, c, U * 1.0, g);
 
-  // Bisel negro con escala
-  disc(c, c, U * 0.87, '#080808');
-  ring(c, c, U * 0.87, '#1a1a1a', U * 0.015);
-  for (let i = 0; i < 60; i++) {
-    const major = i % 5 === 0;
-    const a = pt(c, c, U * 0.85, i * 6);
-    const b = pt(c, c, major ? U * 0.79 : U * 0.83, i * 6);
-    line(a.x, a.y, b.x, b.y, major ? '#dcdcdc' : '#707070', major ? U * 0.014 : U * 0.006);
-  }
-
-  // Esfera negra con degradado suave
-  const dg = ctx.createRadialGradient(c, c, U * 0.05, c, c, U * 0.64);
-  dg.addColorStop(0, '#1c1c1c');
+  // Dial único: un solo disco que ocupa todo el interior
+  const dg = ctx.createRadialGradient(c, c, U * 0.05, c, c, U * 0.86);
+  dg.addColorStop(0, '#1a1a1a');
   dg.addColorStop(1, '#0b0b0b');
-  disc(c, c, U * 0.64, dg);
+  disc(c, c, U * 0.86, dg);
 
-  // Anillo interior sutil
-  ring(c, c, U * 0.56, '#1a1a1a', U * 0.01);
+  // Marcas de minuto en el borde exterior del dial
+  for (let i = 0; i < 60; i++) {
+    const a = pt(c, c, U * 0.85, i * 6), b = pt(c, c, U * 0.81, i * 6);
+    line(a.x, a.y, b.x, b.y, '#707070', U * 0.007);
+  }
 
   // Texto discreto
   ctx.fillStyle = '#8a8a8a';
@@ -225,11 +221,18 @@ function draw() {
   ctx.textBaseline = 'middle';
   ctx.fillText('CHRONOGRAPH', c, c - U * 0.30);
 
-  // Batones de horas
+  // Batones de horas: junto al borde del dial
   for (let i = 0; i < 12; i++) {
-    const a = pt(c, c, U * 0.60, i * 30), b = pt(c, c, U * 0.52, i * 30);
-    line(a.x, a.y, b.x, b.y, SILVER, U * 0.04);
+    const a = pt(c, c, U * 0.85, i * 30), b = pt(c, c, U * 0.70, i * 30);
+    line(a.x, a.y, b.x, b.y, SILVER, U * 0.045);
   }
+
+  // Dos puntos luminiscentes bajo el batón de las 12, lado a lado
+  const dotR = U * 0.02;
+  const dotY = c - U * 0.66;
+  const dotX = U * 0.05;
+  disc(c - dotX, dotY, dotR, '#dcdcdc');
+  disc(c + dotX, dotY, dotR, '#dcdcdc');
 
   // Ventana de fecha
   const dp = pt(c, c, U * DATE_R, DATE_DEG);
@@ -263,22 +266,44 @@ function draw() {
   const p3 = pt(c, c, U * SUB_R, 90), p6 = pt(c, c, U * SUB_R, 180), p9 = pt(c, c, U * SUB_R, 270);
   drawSubdial(p3.x, p3.y, sr, chronoHourDeg, SILVER);
   drawSubdial(p6.x, p6.y, sr, chronoMinDeg, SILVER);
-  drawSubdial(p9.x, p9.y, sr, chronoSecDeg, ORANGE);
+  drawSubdial(p9.x, p9.y, sr, chronoSecDeg, SILVER);
+
+  // Segundero de la hora actual (va antes de horas y minutos, para que pase por debajo)
+  const secTail = pt(c, c, -U * 0.16, secDeg);
+  const secTip = pt(c, c, U * 0.78, secDeg);
+  const secBase = pt(c, c, U * 0.70, secDeg);
+  const perpX = Math.cos(rad(secDeg)), perpY = Math.sin(rad(secDeg));
+
+  // Vástago con contorno negro
+  line(secTail.x, secTail.y, secBase.x, secBase.y, '#000', U * 0.012);
+  line(secTail.x, secTail.y, secBase.x, secBase.y, SILVER, U * 0.006);
+
+  // Punta en flecha con contorno negro
+  ctx.beginPath();
+  ctx.moveTo(secTip.x, secTip.y);
+  ctx.lineTo(secBase.x + perpX * U * 0.022, secBase.y + perpY * U * 0.022);
+  ctx.lineTo(secBase.x - perpX * U * 0.022, secBase.y - perpY * U * 0.022);
+  ctx.closePath();
+  ctx.fillStyle = SILVER;
+  ctx.fill();
+  ctx.strokeStyle = '#000';
+  ctx.lineWidth = U * 0.006;
+  ctx.stroke();
+
+  // Contrapeso con contorno negro
+  disc(secTail.x, secTail.y, U * 0.028, SILVER);
+  ring(secTail.x, secTail.y, U * 0.028, '#000', U * 0.006);
 
   // Manecilla de horas (espada) y de minutos (espada más larga)
   hand(c, c, hourDeg, U * 0.06, U * 0.36, U * 0.1, U * 0.035, SILVER, '#000');
   hand(c, c, minDeg, U * 0.08, U * 0.56, U * 0.075, U * 0.03, SILVER, '#000');
-
-  // Segundero de la hora actual (fino, con contrapeso)
-  const s1 = pt(c, c, -U * 0.16, secDeg), s2 = pt(c, c, U * 0.78, secDeg);
-  line(s1.x, s1.y, s2.x, s2.y, ORANGE, U * 0.008);
 
   // Centro
   disc(c, c, U * 0.03, SILVER);
   disc(c, c, U * 0.012, '#000');
 
   // Pulsadores y corona
-  drawPusher(60, running ? ORANGE : STEEL);
+  drawPusher(60, running ? SILVER : STEEL);
   drawPusher(120, STEEL);
   drawPusher(90, '#5a5a5a');
 
