@@ -179,7 +179,7 @@ function draw() {
     line(a.x, a.y, b.x, b.y, '#fff', U * 0.035);
   }
 
-  // Tiempo actual
+  // Hora actual
   const d = new Date();
   const h = d.getHours() % 12, m = d.getMinutes(), s = d.getSeconds();
   const sec = s + d.getMilliseconds() / 1000;
@@ -189,16 +189,19 @@ function draw() {
 
   // Cronógrafo
   const cms = chronoMs();
-  const chronoSecDeg = (cms % 60000) / 1000 * 6;
-  const chronoMinDeg = (cms % 1800000) / 1800000 * 360;
-  const chronoHourDeg = (cms % 43200000) / 43200000 * 360;
+  const chronoSecDeg = (cms % 60000) / 1000 * 6;          // 1 vuelta por minuto
+  const chronoMinDeg = (cms % 3600000) / 3600000 * 360;   // 1 vuelta por hora
+  const chronoHourDeg = (cms % 43200000) / 43200000 * 360; // 1 vuelta en 12 h
 
-  // Subesferas: 3 h minutos, 6 h horas, 9 h segundos pequeños
+  // Subesferas:
+  // 3 h = horas del cronógrafo
+  // 6 h = minutos del cronógrafo
+  // 9 h = segundos del cronógrafo
   const sr = U * 0.15;
   const p3 = pt(c, c, U * 0.36, 90), p6 = pt(c, c, U * 0.36, 180), p9 = pt(c, c, U * 0.36, 270);
-  drawSubdial(p3.x, p3.y, sr, chronoMinDeg, ORANGE);
-  drawSubdial(p6.x, p6.y, sr, chronoHourDeg, ORANGE);
-  drawSubdial(p9.x, p9.y, sr, secDeg, '#fff');
+  drawSubdial(p3.x, p3.y, sr, chronoHourDeg, ORANGE);
+  drawSubdial(p6.x, p6.y, sr, chronoMinDeg, ORANGE);
+  drawSubdial(p9.x, p9.y, sr, chronoSecDeg, ORANGE);
 
   // Manecillas de hora y minuto
   const hh = pt(c, c, U * 0.36, hourDeg);
@@ -206,9 +209,9 @@ function draw() {
   const mm = pt(c, c, U * 0.56, minDeg);
   line(c, c, mm.x, mm.y, '#fff', U * 0.04, 'round');
 
-  // Segundero del cronógrafo
-  const cs1 = pt(c, c, -U * 0.15, chronoSecDeg), cs2 = pt(c, c, U * 0.6, chronoSecDeg);
-  line(cs1.x, cs1.y, cs2.x, cs2.y, ORANGE, U * 0.012);
+  // Segundero de la hora actual (grande, llega al bisel)
+  const s1 = pt(c, c, -U * 0.15, secDeg), s2 = pt(c, c, U * 0.78, secDeg);
+  line(s1.x, s1.y, s2.x, s2.y, ORANGE, U * 0.012);
 
   // Centro
   disc(c, c, U * 0.03, '#fff');
