@@ -29,11 +29,18 @@
 <div id="hint">Pulsador 2 h = Iniciar / Parar · Pulsador 4 h = Reiniciar</div>
 
 <script>
+// Diagnóstico: si ves "JS OK" en el reloj, el script sí se está ejecutando
+document.getElementById('clock').textContent = 'JS OK';
+
+// Muestra cualquier error de JavaScript en pantalla
+window.onerror = (msg, src, line) => {
+  document.getElementById('hint').textContent = 'Error: ' + msg + ' (línea ' + line + ')';
+};
+
 const canvas = document.getElementById('watch');
 const ctx = canvas.getContext('2d');
 const clockEl = document.getElementById('clock');
 const chronoEl = document.getElementById('chrono');
-const hintEl = document.getElementById('hint');
 
 let size = 0;   // tamaño en píxeles CSS
 let U = 0;      // unidad de medida (radio base del reloj)
@@ -112,4 +119,149 @@ const STEEL = '#b8b8b8';
 
 function drawSubdial(cx, cy, r, deg, handColor) {
   disc(cx, cy, r, '#0b0b0b');
-  ring(cx, cy, r,
+  ring(cx, cy, r, '#666', r * 0.06);
+  for (let i = 0; i < 12; i++) {
+    const a = pt(cx, cy, r * 0.82, i * 30), b = pt(cx, cy, r * 0.95, i * 30);
+    line(a.x, a.y, b.x, b.y, '#fff', r * 0.08);
+  }
+  const tip = pt(cx, cy, r * 0.8, deg);
+  line(cx, cy, tip.x, tip.y, handColor, r * 0.1, 'round');
+  disc(cx, cy, r * 0.08, '#fff');
+}
+
+function drawPusher(deg, color) {
+  ctx.save();
+  ctx.translate(size / 2, size / 2);
+  ctx.rotate(rad(deg));
+  roundRectPath(-U * 0.07, -U * 1.12, U * 0.14, U * 0.18, U * 0.03);
+  ctx.fillStyle = color;
+  ctx.fill();
+  ctx.restore();
+}
+
+function draw() {
+  const c = size / 2;
+  ctx.clearRect(0, 0, size, size);
+
+  // Caja
+  const g = ctx.createRadialGradient(c, c, U * 0.1, c, c, U * 1.05);
+  g.addColorStop(0, '#444');
+  g.addColorStop(1, '#0a0a0a');
+  disc(c, c, U * 1.0, g);
+
+  // Bisel negro
+  disc(c, c, U * 0.86, '#0b0b0b');
+  ring(c, c, U * 0.86, '#222', U * 0.02);
+
+  // Escala de 60 marcas
+  for (let i = 0; i < 60; i++) {
+    const major = i % 5 === 0;
+    const a = pt(c, c, U * 0.84, i * 6), b = pt(c, c, major ? U * 0.78 : U * 0.81, i * 6);
+    line(a.x, a.y, b.x, b.y, '#fff', major ? U * 0.012 : U * 0.006);
+  }
+
+  // Números cada 5 minutos
+  ctx.fillStyle = '#fff';
+  ctx.font = `bold ${U * 0.12}px Arial`;
+  ctx.textAlign = 'center';
+  ctx.textBaseline = 'middle';
+  for (let i = 1; i <= 12; i++) {
+    const p = pt(c, c, U * 0.70, i * 30);
+    ctx.fillText(String(i * 5), p.x, p.y);
+  }
+
+  // Esfera
+  disc(c, c, U * 0.62, '#141414');
+
+  // Marcadores de horas
+  for (let i = 0; i < 12; i++) {
+    const a = pt(c, c, U * 0.60, i * 30), b = pt(c, c, U * 0.53, i * 30);
+    line(a.x, a.y, b.x, b.y, '#fff', U * 0.035);
+  }
+
+  // Tiempo actual
+  const d = new Date();
+  const h = d.getHours() % 12, m = d.getMinutes(), s = d.getSeconds();
+  const sec = s + d.getMilliseconds() / 1000;
+  const hourDeg = (h + m / 60 + sec / 3600) * 30;
+  const minDeg = (m + sec / 60) * 6;
+  const secDeg = sec * 6;
+
+  // Cronógrafo
+  const cms = chronoMs();
+  const chronoSecDeg = (cms % 60000) / 1000 * 6;
+  const chronoMinDeg = (cms % 1800000) / 1800000 * 360;
+  const chronoHourDeg = (cms % 43200000) / 43200000 * 360;
+
+  // Subesferas: 3 h minutos, 6 h horas, 9 h segundos pequeños
+  const sr = U * 0.15;
+  const p3 = pt(c, c, U * 0.36, 90), p6 = pt(c, c, U * 0.36, 180), p9 = pt(c, c, U * 0.36, 270);
+  drawSubdial(p3.x, p3.y, sr, chronoMinDeg, ORANGE);
+  drawSubdial(p6.x, p6.y, sr, chronoHourDeg, ORANGE);
+  drawSubdial(p9.x, p9.y, sr, secDeg, '#fff');
+
+  // Manecillas de hora y minuto
+  const hh = pt(c, c, U * 0.36, hourDeg);
+  line(c, c, hh.x, hh.y, '#fff', U * 0.06, 'round');
+  const mm = pt(c, c, U * 0.56, minDeg);
+  line(c, c, mm.x, mm.y, '#fff', U * 0.04, 'round');
+
+  // Segundero del cronógrafo
+  const cs1 = pt(c, c, -U * 0.15, chronoSecDeg), cs2 = pt(c, c, U * 0.6, chronoSecDeg);
+  line(cs1.x, cs1.y, cs2.x, cs2.y, ORANGE, U * 0.012);
+
+  // Centro
+  disc(c, c, U * 0.03, '#fff');
+  disc(c, c, U * 0.015, ORANGE);
+
+  // Pulsadores (2 h = iniciar/parar, 4 h = reiniciar) y corona (3 h)
+  drawPusher(60, running ? ORANGE : STEEL);
+  drawPusher(120, STEEL);
+  drawPusher(90, '#8a8a8a');
+
+  // Textos digitales
+  const pad = n => String(n).padStart(2, '0');
+  clockEl.textContent = [d.getHours(), m, s].map(pad).join(':');
+  const mmC = Math.floor(cms / 60000);
+  const ssC = Math.floor(cms / 1000) % 60;
+  const csC = Math.floor((cms % 1000) / 10);
+  chronoEl.textContent = `Cronómetro ${pad(mmC)}:${pad(ssC)}.${pad(csC)}`;
+}
+
+// ---- Toques en los pulsadores ----
+function onTap(e) {
+  const rect = canvas.getBoundingClientRect();
+  const x = e.clientX - rect.left - size / 2;
+  const y = e.clientY - rect.top - size / 2;
+  const dist = Math.hypot(x, y);
+  if (dist < U * 0.9 || dist > U * 1.15) return;
+
+  let ang = Math.atan2(x, -y) * 180 / Math.PI;
+  if (ang < 0) ang += 360;
+
+  const near = target => Math.abs(((ang - target) + 540) % 360 - 180) < 14;
+  if (near(60)) toggle();        // pulsador 2 h
+  else if (near(120)) reset();   // pulsador 4 h
+}
+canvas.addEventListener('pointerdown', onTap);
+
+// ---- Bucle de animación con manejo de errores ----
+function frame() {
+  try {
+    draw();
+  } catch (err) {
+    document.getElementById('hint').textContent = 'Error: ' + err.message;
+    console.error(err);
+    return;
+  }
+  requestAnimationFrame(frame);
+}
+requestAnimationFrame(frame);
+
+// ---- Service worker ----
+if ('serviceWorker' in navigator) {
+  navigator.serviceWorker.register('sw.js');
+}
+</script>
+</body>
+</html>
